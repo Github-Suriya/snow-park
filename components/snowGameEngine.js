@@ -227,6 +227,19 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   let placedBalls = []; // physical 2D balls: { id, x, y, vx, vy, r, angle, omega, surface, grounded, seed, bounce }
   let snowmen = []; // { id, surface, xRatio, bottomR, headR, bounce, armTilt, scarfTailDir, seed }
   let nextId = 1;
+  let icy=false; let enabled = true, outfit = {color:"#d84840",hat:2}, guests = [], strokes = [];
+  function paint(ctx, lines) {
+    ctx.save();
+    ctx.lineWidth = 7;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const {color,points} of lines) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      for(const [x,y] of points) ctx.lineTo(x*vw,y*vh);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   // { kind: 'ball' | 'snowman', id: number } | null
   let nearSnapTarget = null;
 
@@ -584,7 +597,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       midSeed: Math.floor(Math.random() * 9999),
       headSeed: Math.floor(Math.random() * 9999),
     };
-    snowmen.push(sm);
+    Object.assign(sm,outfit); snowmen.push(sm);
 
     const burstY = base.y - bottomR * 1.45 - headR * 0.5;
     for (let k = 0; k < 10; k++) {
@@ -788,9 +801,10 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
 
   // Never trigger sweeping, rolling, placing, or dragging when interacting with HUD controls
   const isUiTarget = (target) =>
-    target && target.closest && target.closest('header, button, a, .hud, .instructions-strip');
+    target && target.closest && target.closest('.workshop, header, button, a, .hud, .instructions-strip');
 
   const onPointerMove = (e) => {
+    if (!enabled) return;
     if (e.pointerType === 'touch') return;
     if (isUiTarget(e.target)) {
       pointer.active = false;
@@ -817,6 +831,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onPointerDown = (e) => {
+    if (!enabled) return;
     if (e.pointerType === 'touch' || isUiTarget(e.target)) return;
     pointer.active = true;
     pointer.x = e.clientX;
@@ -865,6 +880,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onPointerUp = () => {
+    if (!enabled) return;
     if (!draggingBall) return;
     const ball = draggingBall;
     const snap = findSnapTarget(ball.x, ball.y, ball.r, ball.id);
@@ -882,6 +898,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onPointerLeave = () => {
+    if (!enabled) return;
     if (draggingBall) onPointerUp();
     pointer.active = false;
   };
@@ -890,6 +907,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   let touchStartPos = { x: 0, y: 0 };
 
   const onTouchStart = (e) => {
+    if (!enabled) return;
     if (!e.touches?.length || isUiTarget(e.target)) return;
     const t = e.touches[0];
     pointer.active = true;
@@ -912,6 +930,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onTouchMove = (e) => {
+    if (!enabled) return;
     if (!e.touches?.length || isUiTarget(e.target)) return;
     const t = e.touches[0];
     if (Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y) > 8) {
@@ -931,6 +950,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onTouchEnd = () => {
+    if (!enabled) return;
     if (draggingBall) {
       onPointerUp();
     } else if (!touchSwept && carrying && carrying.r >= 7.5) {
@@ -1025,7 +1045,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
 
       // Surface snow friction vs air drag
       if (b.grounded) {
-        const fric = Math.pow(0.14, dt);
+        const fric = Math.pow(icy && b.surface === 'bank' ? 0.72 : 0.14, dt);
         b.vx *= fric;
         if (Math.abs(b.vx) < 2.2) b.vx = 0;
       } else {
@@ -1397,7 +1417,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     const scarfY = headY + hR * 0.74;
     const scarfW = hR * 1.84;
     const scarfH = Math.max(4.5, hR * 0.35);
-    ctx.fillStyle = '#B95744';
+    ctx.fillStyle = sm.color || '#B95744';
     ctx.beginPath();
     ctx.roundRect(base.x - scarfW * 0.5, scarfY - scarfH * 0.42, scarfW, scarfH, scarfH * 0.5);
     ctx.fill();
@@ -1407,7 +1427,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     const tailAnchorX = base.x + sm.scarfTailDir * hR * 0.36;
     ctx.translate(tailAnchorX, scarfY + scarfH * 0.1);
     ctx.rotate(-sway);
-    ctx.fillStyle = '#A64A38';
+    ctx.fillStyle = sm.color || '#A64A38';
     ctx.beginPath();
     ctx.roundRect(-scarfH * 0.45, 0, scarfH * 0.9, hR * 0.9, 3);
     ctx.fill();
@@ -1419,7 +1439,21 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     // Face on the TOP ball (coal eyes, carrot nose, pebble smile)
     const eyeY = drawnHeadY - hR * 0.18;
     const eyeOffX = hR * 0.33;
-    const eyeR = Math.max(1.6, hR * 0.13);
+    if(sm.hat){
+      ctx.save();
+      ctx.translate(base.x, drawnHeadY);
+      ctx.scale(hR,hR);
+      ctx.fillStyle = sm.color;
+      if(sm.hat===1){
+        ctx.fillRect(-.65,-1.65,1.3,1);
+        ctx.fillRect(-1,-.82,2,.2);
+      } else {
+        ctx.beginPath();ctx.arc(0,-.55,.88,Math.PI,2*Math.PI);ctx.fill();
+        ctx.fillStyle='white';ctx.beginPath();ctx.arc(0,-1.5,.23,0,7);ctx.fill();
+      }
+      ctx.restore();
+    }
+    const eyeR = (elapsedSec + sm.seed) % 4 < .13 ? .35 : Math.max(1.6, hR * 0.13);
     ctx.fillStyle = '#202020';
     ctx.beginPath();
     ctx.arc(base.x - eyeOffX, eyeY, eyeR, 0, Math.PI * 2);
@@ -1577,6 +1611,12 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     fgCtx.clearRect(0, 0, vw, vh);
     renderLedgeSnow(fgCtx);
     renderBankSnow(fgCtx);
+    paint(fgCtx,strokes);
+    for(const guest of guests){
+      paint(fgCtx,guest.strokes);
+      for(const sm of guest.snowmen) drawSnowman(fgCtx,sm);
+      for(const b of guest.balls) drawMatteSnowball(fgCtx,b.x*vw,b.y*vh,b.r,0,b.seed,0);
+    }
 
     for (let i = 0; i < snowmen.length; i++) {
       const sm = snowmen[i];
@@ -1670,6 +1710,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   }
 
   function reset() {
+    strokes=[];
     carrying = null;
     draggingBall = null;
     placedBalls = [];
@@ -1726,6 +1767,37 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
 
   return {
     reset,
+    setIce(active){icy=active;},
+    mode(active){
+      enabled=active;
+      if(!active) {pointer.active=false; carrying=draggingBall=nearSnapTarget=null; emitUiState(true);}
+    },
+    style(style,x,y){
+      outfit=style;
+      for(const sm of snowmen){
+        const {base,headY,bR}=getSnowmanLayout(sm);
+        if(Math.abs(x-base.x)<bR+14 && y>headY-bR && y<base.y+8){
+          Object.assign(sm,style,{bounce:1});return true;
+        }
+      }
+    },
+    ink(stroke){strokes.push(stroke); if(strokes.length>80) strokes.shift();},
+    undoInk(){strokes.pop();},
+    drop(x,y){
+      placedBalls.push({id:nextId++,x,y,r:16,vx:-80,vy:0,angle:0,omega:-3,surface:'bank',grounded:false,seed:123,bounce:1});
+      emitUiState(true);
+    },
+    visitors(list){guests=list;},
+    snapshot(){
+      return {snowmen, strokes, balls:placedBalls.map(b=>({...b,x:b.x/vw,y:b.y/vh}))};
+    },
+    restore(data){
+      reset();
+      strokes=data.strokes;
+      snowmen=data.snowmen.map(sm=>({...sm,id:nextId++}));
+      placedBalls=data.balls.map(b=>({...b,id:nextId++,x:b.x*vw,y:b.y*vh,grounded:false}));
+      emitUiState(true);
+    },
     setWindMode,
     toggleFlurry,
     fastForward(seconds) {
@@ -1743,7 +1815,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       let activeClumps = 0;
       for (let i = 0; i < particles.length; i++) if (particles[i].isClump) activeClumps++;
       return {
-        phase: getPhase(),
+        visitors: guests.length, phase: getPhase(),
         windMode,
         windSpeed: +currentWindX.toFixed(1),
         carryingRadius: carrying ? +carrying.r.toFixed(2) : 0,
@@ -1805,3 +1877,5 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     },
   };
 }
+
+

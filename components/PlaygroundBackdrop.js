@@ -13,7 +13,7 @@ export default function PlaygroundBackdrop({ windMode = 'calm' }) {
       <svg
         className="playground-svg"
         viewBox="0 0 1600 900"
-        preserveAspectRatio="xMidYMax slice"
+        preserveAspectRatio="xMidYMax meet"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -44,7 +44,7 @@ export default function PlaygroundBackdrop({ windMode = 'calm' }) {
         </defs>
 
         {/* Winter sky */}
-        <rect x="0" y="0" width="1600" height="900" fill="url(#pg-sky)" />
+        
 
         {/* Soft winter sun */}
         <circle cx="235" cy="145" r="115" fill="url(#pg-sun)" />
@@ -100,6 +100,18 @@ export default function PlaygroundBackdrop({ windMode = 'calm' }) {
         <rect x="0" y="782" width="1600" height="118" fill="url(#pg-ground)" />
         <line x1="0" y1="782" x2="1600" y2="782" stroke="#8FB2CC" strokeWidth="3" opacity="0.55" />
 
+        <g className="lake">
+          <ellipse cx="800" cy="812" rx="660" ry="84" fill="#82c4df" stroke="white" strokeWidth="8"/>
+          {[490,680,940].map(x=><path key={x} d={`M${x} 834 l140 -46 m-55 33 l64 -21`} stroke="#ddf7ff" strokeWidth="6"/>)}
+        </g>
+        <g className="village">
+          {[450,720,980].map((x,i)=><g key={x} transform={`translate(${x} 655)`}>
+            <rect width="170" height="130" fill={['#ba5940','#417583','#ba8040'][i]}/>
+            <path d="M-20 0 L85 -80 L190 0Z" fill="#73463c" stroke="white" strokeWidth="14"/>
+            <rect x="65" y="54" width="40" height="76" fill="#523b31"/>
+            <path d="M20 40h30v42H20z M120 40h30v42h-30z" fill="#ffdf84" stroke="white" strokeWidth="5"/>
+          </g>)}
+        </g>
         {/* Left snowy pine trees */}
         <g id="pg-trees-left">
           <g transform="translate(88, 782)">
@@ -217,3 +229,4 @@ export default function PlaygroundBackdrop({ windMode = 'calm' }) {
     </div>
   );
 }
+

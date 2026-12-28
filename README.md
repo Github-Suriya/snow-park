@@ -81,3 +81,25 @@ Excluded from git (never commit): `node_modules/`, `.next/`, `out/`, `.env*`, lo
 2. **Click or tap** to place the snowball on the ledge or ground. You can also **drag any placed ball** to roll it around, bump it into another ball, or **toss it off the edge of the ledge** to watch it fall under gravity, bounce softly, and settle on the ground.
 3. **Stack 2 or 3 balls** by rolling a second ball (or dragging a placed ball) onto a placed ball to form a **two-ball snowman**. Optionally roll or drag a **third ball** onto that same two-ball snowman to animate it settling onto the top for a **three-ball snowman** (the snowman count stays the same!). The face moves to the top ball with a wind-swaying scarf, coal buttons, and twig arms.
 4. Use **Calm / Breeze / Gusty** wind to change falling snow slant, drifting loose grains, swing/scarf sway, and gentle rolling nudges; use **More snow** for a fresh flurry or **Reset** to start over.
+
+## Workshop and friends
+
+- **Build** lets you sweep and stack. **Play** activates the slide, swings and trees. Tap an animal to move it.
+- **Throw** launches a snowball from the point where you press. Pull away from the target, then release.
+- **Style** applies the selected hat and scarf to the next snowman or an existing one you tap. **Paint** draws on the scene and includes undo.
+- **Park** changes the scenery and sky. Lake reduces ground friction. Auto cycle changes the sky every 30 seconds. Save and load use one browser-local slot for placed balls, snowmen, artwork, scenery, sky and mission progress. Loose powder and active throws are temporary.
+- Open the trophy to see the five missions. The speaker toggles synthesized effects.
+
+### Running private rooms
+
+Run `npm run rooms` and `npm run dev` in separate terminals. Open http://localhost:3000/snow-park/ in two tabs. Choose Friends and create a room, then enter its code in the other tab. Both tabs must use the same room server. Up to four people can join. Each player can opt into battle through Friends and aim at another participating player's cursor.
+
+The Node process listens on PORT (8787 by default). For an HTTPS deployment, host the Node process separately behind a secure WebSocket endpoint. Set NEXT_PUBLIC_ROOM_URL to that wss:// endpoint before running npm run build, then publish the contents of out/ in docs/ on main. Players can also enter a trusted endpoint in Friends.
+
+Room codes are temporary invitations. Player cursors, throws, the latest 100 placed balls, 60 snowmen and 20 sampled paint strokes are shared. Each player owns their objects. Leaving removes that player's creations from other screens. Weather, scenery and snow physics run locally. Scores and rooms are in memory. There is no account system, moderation service or automatic reconnection. Use with trusted groups.
+
+### Regression tests
+
+Run `npm run build` followed by `npm test` with Google Chrome installed. The tests use the exported site and a temporary room server on ports 3100 and 18787.
+
+

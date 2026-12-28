@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Next.js build & static export caches
+.next/
+out/
+upload-staging/
+
+# Local environment / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+test-results/
+playwright-report/
