@@ -1,12 +1,14 @@
 import validScene from '../scene.cjs';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MousePointer2 } from 'lucide-react';
+import Battle, { names, colors, impact } from './Battle';
 import { launch } from './activities';
-const names = ['', 'Fox', 'Owl', 'Hare', 'Bear'];
-const colors = ['', '#ba4132', '#1762a1', '#11735a', '#843dae'];
 export default function Rooms({
   visible,
+  tool,
+  panelOpen,
+  setBattle,
+  pop,
   engine,
   network,
   online,
@@ -20,6 +22,14 @@ export default function Rooms({
   const [busy, wait] = useState(false),
     [panel, target] = useState(null);
   const socket = useRef();
+  const fight = useRef(false),
+    channel = useRef(),
+    sound = useRef(pop);
+  sound.current = pop;
+  useEffect(() => {
+    if (tool !== 'Throw' && fight.current)
+      channel.current?.({ type: 'battle', active: false });
+  }, [tool]);
   const retry = useRef();
   const [message, info] = useState('');
   useEffect(() => {
@@ -59,7 +69,67 @@ export default function Rooms({
     const send = (data) => {
       if (ws.readyState === 1) ws.send(JSON.stringify(data));
     };
+    const shots = new Map();
+    let myId,
+      roster = [],
+      legacy = false,
+      revive,
+      participating = false;
+    const life = new Map();
+    function refresh() {
+      list(
+        roster.map((p) => {
+          const hp = p.hp ?? life.get(p.id) ?? 3;
+          return {
+            ...p,
+            hp,
+            battle: p.battle || (!hp && (p.id !== myId || participating)),
+          };
+        }),
+      );
+    }
+    function displayShot(d) {
+      const key = d.shotId ?? 'legacy-' + performance.now();
+      const stop = launch(d);
+      shots.set(key, stop);
+      setTimeout(() => shots.delete(key), 2200);
+    }
+    channel.current = (d) => {
+      if (d.type === 'battle') {
+        participating = d.active;
+        if (legacy && d.active) {
+          send({
+            type: 'move',
+            x: [0, 0.2, 0.8, 0.35, 0.65][myId],
+            y: myId <= 2 ? 0.65 : 0.82,
+          });
+          if (life.get(myId) === 0) return;
+        }
+      }
+      if (d.type === 'aim' && legacy) {
+        const me = roster.find((p) => p.id === myId);
+        if (!me?.battle) return;
+        const shot = {
+          type: 'shot',
+          x: me.x,
+          y: me.y,
+          vx: (d.x - me.x) / 0.55,
+          vy: (d.y - me.y) / 0.55 - 0.65 * 0.55,
+        };
+        send(shot);
+        displayShot(shot);
+        return;
+      }
+      if (d.type === 'move')
+        pendingMove = {
+          x: Math.min(0.93, Math.max(0.07, d.x)),
+          y: Math.min(0.91, Math.max(0.48, d.y)),
+        };
+      else send(d);
+    };
     const move = (e) => {
+      if (fight.current || e.target.closest?.('button,.sheet,.dock,header'))
+        return;
       pendingMove = { x: e.clientX / innerWidth, y: e.clientY / innerHeight };
     };
     const cursorTimer = setInterval(() => {
@@ -75,6 +145,7 @@ export default function Rooms({
         joined = true;
         info('');
         identify(d);
+        myId = d.id;
         online(true);
         choose('Build');
         toast('Room ' + d.code + ' · Share this code with friends');
@@ -84,6 +155,7 @@ export default function Rooms({
           if (!engine.current) return;
           const { balls, snowmen, strokes } = engine.current.snapshot();
           const scene = {
+            hp: life.get(myId) ?? 3,
             balls: balls.slice(-100),
             snowmen: snowmen.slice(-60),
             strokes: strokes.slice(-20).map((l) => ({
@@ -107,19 +179,66 @@ export default function Rooms({
         }, 250);
       }
       if (d.type === 'players') {
-        list(d.list);
+        roster = d.list;
+        legacy = roster[0]?.hp === undefined;
+        for (const id of life.keys())
+          if (!roster.some((p) => p.id === id)) life.delete(id);
+        refresh();
+        const active = legacy
+          ? participating
+          : !!d.list.find((p) => p.id === myId)?.battle;
+        if (active !== fight.current) {
+          pendingMove = null;
+          fight.current = active;
+          setBattle(active);
+        }
         for (const id of guests.keys())
           if (!d.list.some((p) => p.id === id)) guests.delete(id);
       }
-      if (d.type === 'scene' && validScene(d.scene)) guests.set(d.id, d.scene);
+      if (d.type === 'scene' && validScene(d.scene)) {
+        guests.set(d.id, d.scene);
+        if ([0, 1, 2, 3].includes(d.scene.hp)) {
+          life.set(d.id, d.scene.hp);
+          if (legacy) refresh();
+        }
+      }
       if (d.type === 'scene' || d.type === 'players')
         engine.current?.visitors([...guests.values()]);
-      if (d.type === 'shot') launch(d);
-      if (d.type === 'hit')
+      if (d.type === 'shot') displayShot(d);
+      if (d.type === 'hit') {
+        if (legacy) {
+          const victim = roster.find((p) => p.id === d.to);
+          if (!victim) return;
+          d.x = victim.x;
+          d.y = victim.y;
+          d.hp = Math.max(0, (life.get(d.to) ?? 3) - 1);
+          life.set(d.to, d.hp);
+          if (d.to === myId) {
+            last = '';
+            if (!d.hp) {
+              send({ type: 'battle', active: false });
+              clearTimeout(revive);
+              revive = setTimeout(() => {
+                life.set(myId, 3);
+                last = '';
+                refresh();
+                if (participating) send({ type: 'battle', active: true });
+              }, 3000);
+            }
+          }
+          refresh();
+          const first = shots.keys().next().value;
+          shots.get(first)?.();
+          shots.delete(first);
+        } else shots.get(d.shotId)?.();
+        impact(d);
+        sound.current(d.to === myId ? 110 : 740);
         toast(names[d.from] + ' hit ' + names[d.to] + '! +1');
+      }
     };
     ws.onclose = (e) => {
       window.removeEventListener('pointermove', move);
+      clearTimeout(revive);
       clearInterval(interval);
       clearInterval(cursorTimer);
       if (!joined && e.code === 1006 && Date.now() - started < 85000) {
@@ -130,6 +249,9 @@ export default function Rooms({
         e.reason ||
           (e.code === 1000 ? '' : 'Connection lost. Try joining again.'),
       );
+      fight.current = false;
+      setBattle(false);
+      shots.forEach((stop) => stop());
       network.current = null;
       engine.current?.visitors([]);
       online(false);
@@ -165,9 +287,7 @@ export default function Rooms({
               ))}
               <button
                 onClick={() => {
-                  socket.current.send(
-                    JSON.stringify({ type: 'battle', active: !me?.battle }),
-                  );
+                  channel.current({ type: 'battle', active: !me?.battle });
                   choose(me?.battle ? 'Build' : 'Throw');
                 }}
               >
@@ -238,22 +358,13 @@ export default function Rooms({
             : ''}
         </div>
       )}
-      {players
-        .filter((p) => p.id !== self?.id)
-        .map((p) => (
-          <span
-            key={p.id}
-            className="visitor"
-            style={{
-              left: p.x * 100 + '%',
-              top: p.y * 100 + '%',
-              color: colors[p.id],
-            }}
-          >
-            <MousePointer2 fill="currentColor" />
-            {names[p.id]} {p.battle ? '⚔ ' + p.score : ''}
-          </span>
-        ))}
+      {me && (
+        <Battle
+          {...{ players, me, engine, toast, pop }}
+          send={channel.current}
+          active={me.battle && tool === 'Throw' && !panelOpen}
+        />
+      )}
     </>
   );
 }

@@ -103,3 +103,9 @@ Room codes are temporary invitations. Player cursors, throws, the latest 100 pla
 Run `npm run build` followed by `npm test` with Google Chrome installed. The tests use the exported site and a temporary room server on ports 3100 and 18787.
 
 
+
+### Animal battles
+
+Choose Friends and Join battle. Drag your own animal to move or tap another battler to throw snow from your patch. The live scoreboard ranks hits. Each hit removes one of three health segments. Frozen players return after three seconds. Select another tool to leave battle.
+
+The current cPanel server calculates hits and scores. The game synchronizes health via room scenes when using the original server. The updated rooms.cjs also supports server-managed health and avatar positioning when deployed. The client recognizes that version by the health field in the player roster.

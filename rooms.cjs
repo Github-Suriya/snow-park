@@ -13,7 +13,7 @@ const http = require('node:http').createServer((req, res) => {
       '/snowpark-rooms/health',
     ].includes(req.url)
   )
-    return res.end('{"service":"snow-park","ok":true}');
+    return res.end('{"service":"snow-park","ok":true,"battle":2}');
   res.writeHead(404).end();
 });
 const server = new WebSocketServer({
@@ -38,12 +38,13 @@ const validScene = require('./scene.cjs');
 function roster(room) {
   broadcast(room, {
     type: 'players',
-    list: [...room.values()].map(({ id, x, y, battle, score }) => ({
+    list: [...room.values()].map(({ id, x, y, battle, score, hp }) => ({
       id,
       x,
       y,
       battle,
       score,
+      hp,
     })),
   });
 }
@@ -95,7 +96,17 @@ server.on('connection', (ws) => {
           return ws.close(4001, 'Room missing or full');
         clearTimeout(timeout);
         const id = [1, 2, 3, 4].find((n) => !room.has(n));
-        p = { ws, id, x: 0.5, y: 0.5, battle: false, score: 0, last: 0 };
+        p = {
+          ws,
+          id,
+          x: 0.5,
+          y: 0.5,
+          battle: false,
+          score: 0,
+          hp: 3,
+          last: 0,
+          sequence: 0,
+        };
         send(p, { type: 'joined', id, code });
         for (const other of room.values())
           if (other.scene) send(p, other.scene);
@@ -105,26 +116,47 @@ server.on('connection', (ws) => {
       }
 
       if (d.type === 'move' && number(d.x) && number(d.y)) {
-        p.x = d.x;
-        p.y = d.y;
+        if (p.battle && !p.hp) return;
+        p.x = p.battle ? Math.min(0.93, Math.max(0.07, d.x)) : d.x;
+        p.y = p.battle ? Math.min(0.91, Math.max(0.48, d.y)) : d.y;
         roster(room);
       } else if (d.type === 'scene' && validScene(d.scene)) {
         p.scene = { type: 'scene', id: p.id, scene: d.scene };
         broadcast(room, p.scene, p);
       } else if (d.type === 'battle') {
+        if (d.active === true && !p.battle) {
+          p.x = [0, 0.2, 0.8, 0.35, 0.65][p.id];
+          p.y = p.id <= 2 ? 0.65 : 0.82;
+        }
         p.battle = d.active === true;
         roster(room);
       } else if (
-        d.type === 'shot' &&
+        (d.type === 'shot' || d.type === 'aim') &&
+        p.hp &&
         now - p.last > 400 &&
         number(d.x) &&
         number(d.y) &&
-        number(d.vx, -3, 3) &&
-        number(d.vy, -3, 3)
+        (d.type === 'aim'
+          ? p.battle
+          : number(d.vx, -3, 3) && number(d.vy, -3, 3))
       ) {
         p.last = now;
-        const { x, y, vx, vy } = d;
-        broadcast(room, { type: 'shot', x, y, vx, vy }, p);
+        const aimed = d.type === 'aim';
+        const flight = 0.55;
+        const { x, y, vx, vy } = aimed
+          ? {
+              x: p.x,
+              y: p.y,
+              vx: (d.x - p.x) / flight,
+              vy: (d.y - p.y) / flight - 0.65 * flight,
+            }
+          : d;
+        const shotId = p.id + '-' + ++p.sequence;
+        broadcast(
+          room,
+          { type: 'shot', x, y, vx, vy, shotId, from: p.id },
+          aimed ? null : p,
+        );
         if (!p.battle) return;
         let sampled = 0;
         const timer = setInterval(() => {
@@ -145,9 +177,29 @@ server.on('connection', (ws) => {
             )
               return clearInterval(timer);
             for (const q of room.values())
-              if (q !== p && q.battle && Math.hypot(a - q.x, b - q.y) < 0.045) {
+              if (
+                q !== p &&
+                q.battle &&
+                q.hp &&
+                Math.hypot(a - q.x, b - q.y) < 0.045
+              ) {
                 p.score++;
-                broadcast(room, { type: 'hit', from: p.id, to: q.id });
+                q.hp--;
+                broadcast(room, {
+                  type: 'hit',
+                  from: p.id,
+                  to: q.id,
+                  shotId,
+                  hp: q.hp,
+                  x: q.x,
+                  y: q.y,
+                });
+                if (!q.hp)
+                  setTimeout(() => {
+                    if (room.get(q.id) !== q) return;
+                    q.hp = 3;
+                    roster(room);
+                  }, 3000).unref();
                 roster(room);
                 clearInterval(timer);
                 return;

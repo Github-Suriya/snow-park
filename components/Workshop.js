@@ -35,6 +35,7 @@ const tasks = {
 };
 const times = ['Day', 'Sunset', 'Night', 'Dawn'];
 export default function Workshop({ engine, tool, setTool, hud }) {
+  const [battle, setBattle] = useState(false);
   const [panel, open] = useState('');
   useEffect(() => {
     if (/^#[0-9a-f]{6}$/i.test(location.hash)) open('Friends');
@@ -170,7 +171,7 @@ export default function Workshop({ engine, tool, setTool, hud }) {
     if (gesture.current?.id === e.pointerId) gesture.current = null;
   }
   return (
-    <div className="workshop">
+    <div className={'workshop' + (battle ? ' battling' : '')}>
       {(!['Build', 'Throw'].includes(tool) || panel) && (
         <div
           className="surface"
@@ -180,7 +181,9 @@ export default function Workshop({ engine, tool, setTool, hud }) {
           onPointerCancel={() => (gesture.current = null)}
         />
       )}
-      {tool === 'Throw' && <ThrowRange {...{ engine, network, earn, pop }} />}
+      {tool === 'Throw' && !battle && (
+        <ThrowRange {...{ engine, network, earn, pop }} />
+      )}
       <button
         className="buddy"
         aria-label="Pet animal"
@@ -314,6 +317,10 @@ export default function Workshop({ engine, tool, setTool, hud }) {
         </section>
       )}
       <Rooms
+        panelOpen={!!panel}
+        tool={tool}
+        setBattle={setBattle}
+        pop={pop}
         visible={panel === 'Friends'}
         {...{ engine, network, online, toast, choose }}
       />

@@ -15,6 +15,7 @@ export function launch({ x, y, vx, vy }, finish) {
   const start = performance.now();
   let previous = 0;
   function frame(now) {
+    if (!el.isConnected) return;
     const time = Math.min(2, Math.max(0, (now - start) / 1000));
     const target = finish && document.querySelector('.bullseye');
     const rect = target?.getBoundingClientRect();
@@ -65,6 +66,7 @@ export function launch({ x, y, vx, vy }, finish) {
   }
   requestAnimationFrame(frame);
   return () => {
+    el.remove();
     finish = null;
   };
 }

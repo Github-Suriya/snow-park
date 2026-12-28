@@ -980,3 +980,311 @@ button.hud-pill:focus-visible,
     animation: none;
   }
 }
+
+.racer {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  width: clamp(48px, 5vw, 70px);
+  transform: translate(-50%, -50%);
+  transition:
+    left 65ms linear,
+    top 65ms linear;
+  filter: drop-shadow(0 3px 2px #18355738);
+  text-shadow: none;
+}
+.racer.builder {
+  width: 38px;
+  transform: translate(-50%, -105%);
+}
+.racer.builder.mine {
+  opacity: 0.72;
+  transform: translate(10px, -105%);
+}
+.critter {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.racer .bob {
+  animation: bob 1.7s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    translate: 0 -4px;
+    rotate: 2deg;
+    transform-origin: 50% 90%;
+  }
+}
+.racer.frozen .critter {
+  filter: grayscale(0.8) opacity(0.65);
+}
+.racer.frozen:after {
+  content: '❄';
+  font-size: 38px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  text-shadow: 0 0 5px #168bd2;
+}
+.nametag {
+  position: absolute;
+  bottom: 104%;
+  left: 50%;
+  translate: -50%;
+  font-size: 11px;
+  color: white;
+  background: var(--team);
+  border: 1.5px solid white;
+  min-width: 48px;
+  text-align: center;
+  padding: 2px 5px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+.hp {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: #17334c;
+  border-radius: 5px;
+  width: 44px;
+}
+.hp i {
+  height: 5px;
+  border-radius: 3px;
+  flex: 1;
+}
+.ranks {
+  position: absolute;
+  right: 16px;
+  top: 74px;
+  background: #fbfdfffa;
+  border: 2px solid white;
+  padding: 5px 9px;
+  border-radius: 18px;
+  box-shadow: 0 5px 18px #11395729;
+  font-size: 12px;
+}
+.ranks button {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+}
+.ranks button span {
+  margin-left: auto;
+  padding-left: 8px;
+}
+.rank {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 174px;
+  height: 32px;
+  color: var(--team);
+}
+.rank strong {
+  flex: 1;
+}
+.rank b {
+  width: 18px;
+  text-align: center;
+}
+.rank .critter {
+  width: 26px;
+}
+.duel {
+  cursor: crosshair;
+}
+.game-root:has(.battling) .game-hint {
+  visibility: hidden;
+}
+.duelTip {
+  position: absolute;
+  top: 165px;
+  left: 50%;
+  translate: -50%;
+  background: #173957;
+  color: white;
+  border-radius: 18px;
+  padding: 7px 15px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  width: max-content;
+  max-width: 96vw;
+}
+.splat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 36;
+  font-size: 23px;
+  font-weight: 900;
+  color: #124474;
+  text-shadow:
+    0 2px white,
+    2px 0 white,
+    -2px 0 white,
+    0 -2px white;
+  animation: snowHit 0.9s both;
+}
+.splat i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #5390c7;
+}
+@keyframes snowHit {
+  0% {
+    scale: 0.55;
+  }
+  20% {
+    scale: 1.25;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -42px;
+    opacity: 0;
+  }
+}
+.workshop:has(.sheet) .ranks,
+.workshop:has(.sheet) .duelTip {
+  display: none;
+}
+.sheet {
+  z-index: 40;
+}
+@media (max-width: 940px) {
+  .ranks {
+    top: 176px;
+    right: 6px;
+    left: 6px;
+    display: flex;
+    padding: 3px;
+    justify-content: center;
+    align-items: center;
+    width: fit-content;
+    margin: auto;
+    max-width: 98vw;
+  }
+  .rank {
+    flex-wrap: wrap;
+    width: 73px;
+    min-width: 0;
+    gap: 2px;
+    justify-content: center;
+    height: auto;
+    font-size: 10px;
+  }
+  .rank .critter {
+    width: 17px;
+  }
+  .rank strong {
+    flex: none;
+  }
+  .rank .hp {
+    width: 35px;
+  }
+  .rank b {
+    width: 12px;
+  }
+  .rank small {
+    width: 33px;
+    text-align: center;
+  }
+  .ranks button {
+    font-size: 0;
+    width: 24px;
+    flex-shrink: 0;
+    gap: 0;
+    padding: 2px;
+  }
+  .ranks button span {
+    display: none;
+  }
+  .duelTip {
+    top: 230px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 650px) {
+  .duelTip {
+    top: 115px;
+    left: 8px;
+    translate: none;
+    font-size: 10px;
+    padding: 4px;
+  }
+  .ranks {
+    top: 8px;
+    left: 50%;
+    translate: -50%;
+    right: auto;
+    margin: 0;
+  }
+  .ranks .rank {
+    height: 24px;
+  }
+  .racer {
+    width: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .racer .bob,
+  .splat {
+    animation: none;
+  }
+  .racer {
+    transition: none;
+  }
+}
+
+.battling .dock,
+.battling .extras {
+  z-index: 10;
+}
+.battling .ranks {
+  z-index: 11;
+}
+.battling .racer {
+  z-index: 2;
+}
+.battling output {
+  z-index: 12;
+}
+@media (max-width: 940px) and (max-height: 650px) {
+  .workshop .ranks {
+    top: auto;
+    bottom: 5px;
+    left: 50%;
+    right: auto;
+    translate: -50%;
+    width: max-content;
+  }
+  .workshop .ranks .rank {
+    height: auto;
+  }
+  .battling .roomtag {
+    bottom: 50px;
+  }
+}
+
+.battling output {
+  bottom: auto;
+  top: 30%;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+@media (max-width: 940px) {
+  .battling output {
+    top: 34%;
+  }
+}

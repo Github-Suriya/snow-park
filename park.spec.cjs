@@ -88,11 +88,29 @@ test('tools and two player room', async ({ page, context }) => {
     await click(p, 'Join battle');
   }
   await expect(b.locator('.roomtag')).toContainText('0 hits');
-  await b.mouse.move(640, 360);
+  await expect(b.locator('.mine.fighter')).toHaveCSS('left', '1024px');
+  await b.mouse.move(1024, 468);
+  await b.mouse.down();
+  await b.mouse.move(640, 360, { steps: 8 });
+  await b.mouse.up();
   await expect(page.locator('.visitor')).toHaveCSS('left', '640px');
   await expect(page.locator('.visitor')).toHaveCSS('top', '360px');
   await page.mouse.click(640, 360);
   await expect(page.locator('.roomtag')).toContainText('1 hit');
+  await expect(page.locator('.splat')).toBeVisible();
+  await page.screenshot({ path: 'test-results/fight.png' });
+  await expect(b.locator('.mine .hp')).toHaveAttribute('aria-valuenow', '2');
+  for (const hits of [2, 3]) {
+    await page.waitForTimeout(600);
+    await page.mouse.click(640, 360);
+    await expect(b.locator('.rank').first().locator('b')).toHaveText(
+      String(hits),
+    );
+  }
+  await expect(page.locator('.visitor.frozen')).toBeVisible();
+  await expect(b.locator('.mine .hp')).toHaveAttribute('aria-valuenow', '3', {
+    timeout: 5000,
+  });
   await b.close();
   await expect(page.locator('.roomtag')).toContainText('1/4');
   expect(errors).toEqual([]);
@@ -200,4 +218,43 @@ test('touch can finish the range using fresh snow nearby', async ({
   await expect(phone.locator('.score')).toContainText('5 of 5');
   expect(errors).toEqual([]);
   await phone.close();
+});
+test('four animals and a working battle toolbar on a phone', async ({
+  browser,
+}) => {
+  const phone = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 375, height: 812 },
+  });
+  const errors = [];
+  await visit(phone, errors);
+  await click(phone, 'Friends');
+  await phone.getByLabel('Room server').fill('ws://127.0.0.1:18787');
+  await click(phone, 'Create room');
+  const code = (await phone.locator('.roomtag').innerText()).slice(0, 6);
+  const friends = [];
+  try {
+    for (let i = 0; i < 3; i++) {
+      const ws = new (require('ws'))('ws://127.0.0.1:18787');
+      friends.push(ws);
+      await require('node:events').once(ws, 'open');
+      ws.send(JSON.stringify({ type: 'join', code }));
+      ws.send(JSON.stringify({ type: 'battle', active: true }));
+    }
+    await click(phone, 'Friends');
+    await click(phone, 'Join battle');
+    await expect(phone.locator('.fighter')).toHaveCount(4);
+    await expect(phone.locator('.rank')).toHaveCount(4);
+    await phone.waitForTimeout(450);
+    await phone.screenshot({ path: 'test-results/team.png' });
+    await phone.touchscreen.tap(300, 528);
+    await expect(phone.locator('.rank').first().locator('b')).toHaveText('1');
+    await click(phone, 'Friends');
+    await click(phone, 'Stop battle');
+    await expect(phone.locator('.duel')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    friends.forEach((ws) => ws.close());
+    await phone.close();
+  }
 });
