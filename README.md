@@ -94,7 +94,7 @@ Excluded from git (never commit): `node_modules/`, `.next/`, `out/`, `.env*`, lo
 
 Run `npm run rooms` and `npm run dev` in separate terminals. Open http://localhost:3000/snow-park/ in two tabs. Choose Friends and create a room, then enter its code in the other tab. Both tabs must use the same room server. Up to four people can join. Each player can opt into battle through Friends and aim at another participating player's cursor.
 
-The Node process listens on PORT (8787 by default). For an HTTPS deployment, host the Node process separately behind a secure WebSocket endpoint. Set NEXT_PUBLIC_ROOM_URL to that wss:// endpoint before running npm run build, then publish the contents of out/ in docs/ on main. Players can also enter a trusted endpoint in Friends.
+GitHub Pages connects automatically to wss://jiljilcabs.in/snowpark-rooms/ (cPanel Node.js 24). The entry point snowpark.cjs is a standalone bundle. Rebuild it with npx esbuild rooms.cjs --bundle --platform=node --target=node24 --outfile=upload-staging/snowpark.cjs and restart the snowpark-rooms application after uploading. For local development the server uses PORT or 8787. NEXT_PUBLIC_ROOM_URL overrides the default at build time. Use Friends → Copy invite link to share a room. Visitors confirm with Join room.
 
 Room codes are temporary invitations. Player cursors, throws, the latest 100 placed balls, 60 snowmen and 20 sampled paint strokes are shared. Each player owns their objects. Leaving removes that player's creations from other screens. Weather, scenery and snow physics run locally. Scores and rooms are in memory. There is no account system, moderation service or automatic reconnection. Use with trusted groups.
 

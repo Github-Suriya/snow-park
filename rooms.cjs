@@ -1,15 +1,27 @@
 const { WebSocketServer } = require('ws');
 const { randomBytes } = require('node:crypto');
 const rooms = new Map();
-const http = require('node:http').createServer((req,res)=>{
-  res.setHeader('Cache-Control','no-store');
-  res.setHeader('Content-Type','application/json');
-  if(req.url==='/health' || req.url==='/') return res.end('{"service":"snow-park","ok":true}');
+const http = require('node:http').createServer((req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/json');
+  if (
+    [
+      '/',
+      '/health',
+      '/snowpark-rooms',
+      '/snowpark-rooms/',
+      '/snowpark-rooms/health',
+    ].includes(req.url)
+  )
+    return res.end('{"service":"snow-park","ok":true}');
   res.writeHead(404).end();
 });
 const server = new WebSocketServer({
-  server:http,
-  verifyClient: ({origin}) => !origin || origin==='https://github-suriya.github.io' || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin),
+  server: http,
+  verifyClient: ({ origin }) =>
+    !origin ||
+    origin === 'https://github-suriya.github.io' ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin),
   maxPayload: 131072,
 });
 const send = (p, data) => {
@@ -36,9 +48,11 @@ function roster(room) {
   });
 }
 server.on('connection', (ws) => {
-  if(server.clients.size>200)return ws.close(1013,'Server busy');
-  ws.alive=true;
-  ws.on('pong',()=>{ws.alive=true});
+  if (server.clients.size > 200) return ws.close(1013, 'Server busy');
+  ws.alive = true;
+  ws.on('pong', () => {
+    ws.alive = true;
+  });
   let room,
     code,
     p,
@@ -62,10 +76,10 @@ server.on('connection', (ws) => {
       }
       if (++count > 55) return ws.close(1008);
       const d = JSON.parse(buf);
-      if (buf.length>1024 && d.type!=='scene') return ws.close(1008);
-      if(d.type==='scene' && p){
-        if(now-(p.lastScene||0)<150) return;
-        p.lastScene=now;
+      if (buf.length > 1024 && d.type !== 'scene') return ws.close(1008);
+      if (d.type === 'scene' && p) {
+        if (now - (p.lastScene || 0) < 150) return;
+        p.lastScene = now;
       }
       if (!p) {
         if (d.type !== 'join') return ws.close();
@@ -147,11 +161,14 @@ server.on('connection', (ws) => {
   });
 });
 
-setInterval(()=>{
-  for(const client of server.clients){
-    if(!client.alive){client.terminate();continue}
-    client.alive=false;
+setInterval(() => {
+  for (const client of server.clients) {
+    if (!client.alive) {
+      client.terminate();
+      continue;
+    }
+    client.alive = false;
     client.ping();
   }
-},30000).unref();
-http.listen(Number(process.env.PORT||8787),'0.0.0.0');
+}, 30000).unref();
+http.listen(Number(process.env.PORT || 8787), '0.0.0.0');
