@@ -149,6 +149,20 @@ test('stack balls and customize a finished snowman', async ({ page }) => {
   expect(
     await page.evaluate(() => SnowGameEngine.snapshot().snowmen[0].hat),
   ).toBe(1);
+  await click(page, 'Build');
+  const y = await page.evaluate(() => SnowGameEngine.view().top);
+  await page.mouse.move(b.x, b.y - 12);
+  await page.mouse.down();
+  await page.mouse.move(555, y - 30, { steps: 8 });
+  await page.mouse.up();
+  expect(
+    await page.evaluate(() => SnowGameEngine.snapshot().snowmen[0].surface),
+  ).toBe('ledge');
+  await click(page, 'Throw');
+  const top = await page.evaluate(() => SnowGameEngine.view().top);
+  await page.mouse.click(555, top - 20);
+  await expect(page.locator('#snowman-counter strong')).toHaveText('0');
+  await expect(page.locator('.score')).toContainText('Snowman smashed');
   expect(errors).toEqual([]);
 });
 

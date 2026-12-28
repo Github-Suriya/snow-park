@@ -1,3 +1,4 @@
+import snowmanHit from '../snowmanHit.cjs';
 export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChange }) {
   const bgCtx = bgCanvas.getContext('2d');
   const fgCtx = fgCanvas.getContext('2d');
@@ -264,7 +265,55 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     return surface === 'ledge' ? getLedgeBounds().topY - 1.5 : vh - 3.5;
   }
 
+  let moving=null;
+  function view(){
+    const {left,width,topY}=getLedgeBounds()
+    return {left,width,top:topY,w:vw,h:vh}
+  }
+  function snowmanAt(x,y,pad=7){
+    if(!snowmen.length)return
+    const screen=view()
+    return snowmen.findLast(sm=>snowmanHit(sm,screen,x,y,pad))
+  }
+  function grabMan(x,y){
+    if(carrying||draggingBall)return false
+    const sm=snowmanAt(x,y,11)
+    if(!sm)return false
+    const base=computeSnowmanBase(sm)
+    moving={sm,base,dx:base.x-x,dy:base.y-y}
+    loose=0
+    return true
+  }
+  function releaseMan(){
+    if(!moving)return
+    const {sm,base}=moving
+    const b=getLedgeBounds()
+    const ledge=base.x>=b.left&&base.x<=b.right&&base.y<(b.topY+vh)/2
+    sm.surface=ledge?'ledge':'bank'
+    sm.xRatio=ledge?clamp((base.x-b.left)/b.width,.055,.945):clamp(base.x/vw,.04,.96)
+    sm.bounce=.65
+    moving=null
+    pointer.active=false
+    emitUiState(true)
+  }
+  function shatter(sm,own=true){
+    if(!sm)return false
+    const {base,headY}=getSnowmanLayout(sm)
+    if(own){
+      if(moving?.sm===sm)moving=null
+      snowmen=snowmen.filter(m=>m!==sm)
+      if(nearSnapTarget?.id===sm.id)nearSnapTarget=null
+      celebrateUntil=0
+      emitUiState(true)
+    }
+    for(let k=0;k<42;k++){
+      spawnFlickParticle(base.x+(Math.random()-.5)*sm.bottomR,headY+Math.random()*(base.y-headY),
+      (Math.random()-.5)*420,-80-Math.random()*190,k%2===0,base.y)
+    }
+    return true
+  }
   function computeSnowmanBase(sm) {
+    if(sm===moving?.sm)return moving.base;
     if (sm.surface === 'ledge') {
       const b = getLedgeBounds();
       return { x: b.left + sm.xRatio * b.width, y: b.topY - 1.5 };
@@ -672,6 +721,10 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   }
 
   function updateMove(x0, y0, x1, y1, vx, vy) {
+    if(moving){
+      moving.base={x:clamp(x1+moving.dx,moving.sm.bottomR,vw-moving.sm.bottomR),y:clamp(y1+moving.dy,80,vh-3)}
+      return
+    }
     // If dragging an existing placed snowball, move it physically (never sweep-spawn another ball!)
     if (draggingBall) {
       draggingBall.x = clamp(x1, draggingBall.r + 4, vw - draggingBall.r - 4);
@@ -689,7 +742,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     const ledge = getLedgeBounds();
     const bank = getBankBounds();
     const dist = Math.hypot(x1 - x0, y1 - y0);
-    const hoveringPlaced = !carrying && findPlacedBallAt(x1, y1, 10);
+    const hoveringPlaced = !carrying && (snowmanAt(x1,y1,12)||findPlacedBallAt(x1, y1, 10));
 
     // Don't start rolling an accidental new ball when the user moves straight onto a placed ball to grab it
     if(!hoveringPlaced){
@@ -753,6 +806,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     pointer.vy = 0;
     pointer.lastTime = performance.now();
 
+    if(grabMan(e.clientX,e.clientY))return;
     const hitBall = findPlacedBallAt(e.clientX, e.clientY, 10);
 
     // If clicking directly on an existing 2-ball snowman while carrying a rolled ball -> upgrade to 3-ball!
@@ -793,6 +847,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onPointerUp = () => {
+    if(moving)return releaseMan();
     if (!enabled) return;
     if (!draggingBall) return;
     const ball = draggingBall;
@@ -812,7 +867,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
 
   const onPointerLeave = () => {
     if (!enabled) return;
-    if (draggingBall) onPointerUp();
+    if (draggingBall||moving) onPointerUp();
     pointer.active = false;
   };
 
@@ -832,6 +887,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     touchStartPos = { x: t.clientX, y: t.clientY };
     touchSwept = false;
 
+    if(grabMan(t.clientX,t.clientY))return;
     const hitBall = findPlacedBallAt(t.clientX, t.clientY, 14);
     if (hitBall && (!carrying || carrying.r < 11 || carrying.travelDist < 55)) {
       carrying = null;
@@ -863,6 +919,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   };
 
   const onTouchEnd = () => {
+    if(moving)return releaseMan();
     if (!enabled) return;
     if (draggingBall) {
       onPointerUp();
@@ -1625,6 +1682,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   }
 
   function reset() {
+    moving=null;
     loose=0;pointer.active=false;
     strokes=[];
     carrying = null;
@@ -1678,6 +1736,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   window.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('touchstart', onTouchStart, { passive: true });
   window.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('touchcancel',releaseMan);
   window.addEventListener('touchend', onTouchEnd, { passive: true });
   rafId = requestAnimationFrame(frame);
 
@@ -1685,7 +1744,12 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     reset,
     setIce(active){icy=active;},
     scoop,
+    view,
+    smashAt(x,y){return shatter(snowmanAt(x,y,11))},
+    smashId(id){return shatter(snowmen.find(m=>m.id===id))},
+    burst(sm){if(sm)shatter(sm,false)},
     mode(active){
+      if(!active)releaseMan();
       loose=0;
       enabled=active;
       if(!active) {pointer.active=false; carrying=draggingBall=nearSnapTarget=null; emitUiState(true);}
@@ -1734,7 +1798,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       let activeClumps = 0;
       for (let i = 0; i < particles.length; i++) if (particles[i].isClump) activeClumps++;
       return {
-        visitors: guests.length, phase: getPhase(),
+        visitorSnowmen:guests.reduce((n,g)=>n+g.snowmen.length,0),visitors: guests.length, phase: getPhase(),
         windMode,
         windSpeed: +currentWindX.toFixed(1),
         carryingRadius: carrying ? +carrying.r.toFixed(2) : 0,
@@ -1792,6 +1856,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       window.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchcancel',releaseMan);
       window.removeEventListener('touchend', onTouchEnd);
     },
   };

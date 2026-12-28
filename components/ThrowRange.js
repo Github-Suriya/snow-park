@@ -58,19 +58,23 @@ export default function ThrowRange({ engine, network, earn, pop }) {
     say('In flight…');
     pop(155);
     network.current?.(shot);
-    cancel.current = launch(shot, (hit) => {
-      if (hit) {
-        earn('target');
-        pop(760);
-      } else pop(95);
-      say(hit ? 'Hit! +1' : 'Miss');
-      timer.current = setTimeout(() => {
-        set({ hits: round.hits + Number(hit), shots: round.shots + 1 });
-        busy.current = false;
-        reload();
-        say('');
-      }, 680);
-    });
+    cancel.current = launch(
+      shot,
+      (hit, broken) => {
+        if (hit) {
+          if (!broken) earn('target');
+          pop(760);
+        } else pop(95);
+        say(broken ? 'Snowman smashed! +1' : hit ? 'Hit! +1' : 'Miss');
+        timer.current = setTimeout(() => {
+          set({ hits: round.hits + Number(hit), shots: round.shots + 1 });
+          busy.current = false;
+          reload();
+          say('');
+        }, 680);
+      },
+      (x, y) => engine.current?.smashAt(x, y),
+    );
   }
   const x = point?.x ?? 0,
     y = point?.y ?? 0;

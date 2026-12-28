@@ -9,13 +9,13 @@ const PHASE_HINTS = {
   start: 'Sweep snow to roll a ball!',
   'carrying-first': 'Slide to grow it — click or tap to place!',
   'need-second': 'Roll another ball, or drag this one!',
-  'can-add-third': 'Add a 3rd ball on top, or start a new one!',
+  'can-add-third': 'Drag your snowman or stack a third ball!',
   'dragging-ball': 'Drop to roll, toss off the edge, or stack!',
   'carrying-second': 'Bring it to a ball or 2-ball snowman!',
   'snap-ready': 'Click to make a 2-ball snowman!',
   'snap-third-ready': 'Click to pop the 3rd ball on top!',
   'snowman-made': 'Yay! 2-ball snowman! Add a 3rd ball anytime!',
-  'snowman-three-made': 'Woohoo! 3-ball snowman!',
+  'snowman-three-made': 'Three stacked! Drag your snowman to move it.',
 };
 
 const WIND_MODES = [
@@ -219,7 +219,7 @@ export default function SnowGame() {
           {{
             Play: 'Tap the trees, swings, slide or animal!',
             Paint: 'Drag to draw in the snow',
-            Throw: 'Tap the target or hold to aim and release!',
+            Throw: 'Tap a snowman or target to throw!',
             Style: 'Pick a look, then tap a snowman',
           }[tool] || hintText}
         </p>

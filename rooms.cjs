@@ -1,5 +1,6 @@
 const { WebSocketServer } = require('ws');
 const { randomBytes } = require('node:crypto');
+const snowmanHit = require('./snowmanHit.cjs');
 const rooms = new Map();
 const http = require('node:http').createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -13,7 +14,7 @@ const http = require('node:http').createServer((req, res) => {
       '/snowpark-rooms/health',
     ].includes(req.url)
   )
-    return res.end('{"service":"snow-park","ok":true,"battle":2}');
+    return res.end('{"service":"snow-park","ok":true,"battle":2,"snowmen":1}');
   res.writeHead(404).end();
 });
 const server = new WebSocketServer({
@@ -106,6 +107,7 @@ server.on('connection', (ws) => {
           hp: 3,
           last: 0,
           sequence: 0,
+          broken: new Set(),
         };
         send(p, { type: 'joined', id, code });
         for (const other of room.values())
@@ -121,6 +123,7 @@ server.on('connection', (ws) => {
         p.y = p.battle ? Math.min(0.91, Math.max(0.48, d.y)) : d.y;
         roster(room);
       } else if (d.type === 'scene' && validScene(d.scene)) {
+        d.scene.snowmen = d.scene.snowmen.filter((sm) => !p.broken.has(sm.id));
         p.scene = { type: 'scene', id: p.id, scene: d.scene };
         broadcast(room, p.scene, p);
       } else if (d.type === 'battle') {
@@ -142,6 +145,17 @@ server.on('connection', (ws) => {
       ) {
         p.last = now;
         const aimed = d.type === 'aim';
+        const v = d.view;
+        const view =
+          aimed &&
+          v &&
+          number(v.w, 150, 16000) &&
+          number(v.h, 150, 16000) &&
+          number(v.top, 0, v.h) &&
+          number(v.left, -10, v.w) &&
+          number(v.width, 1, v.w + 20)
+            ? v
+            : null;
         const flight = 0.55;
         const { x, y, vx, vy } = aimed
           ? {
@@ -176,6 +190,29 @@ server.on('connection', (ws) => {
               a > 1
             )
               return clearInterval(timer);
+            if (view && t > 0.06) {
+              for (const owner of room.values()) {
+                if (!owner.battle || !owner.scene) continue;
+                const men = owner.scene.scene.snowmen;
+                const index = men.findIndex(
+                  (sm) =>
+                    Number.isSafeInteger(sm.id) &&
+                    snowmanHit(sm, view, a * view.w, b * view.h),
+                );
+                if (index < 0) continue;
+                const [sm] = men.splice(index, 1);
+                owner.broken.add(sm.id);
+                if (owner.broken.size > 256)
+                  owner.broken.delete(owner.broken.values().next().value);
+                broadcast(room, {
+                  type: 'shatter',
+                  owner: owner.id,
+                  id: sm.id,
+                  shotId,
+                });
+                return clearInterval(timer);
+              }
+            }
             for (const q of room.values())
               if (
                 q !== p &&

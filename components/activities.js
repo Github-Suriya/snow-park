@@ -10,7 +10,7 @@ function ball(x, y, size = 19) {
   document.querySelector('.game-root').append(el);
   return el;
 }
-export function launch({ x, y, vx, vy }, finish) {
+export function launch({ x, y, vx, vy }, finish, smash) {
   const el = ball(x * innerWidth, y * innerHeight, 23);
   const start = performance.now();
   let previous = 0;
@@ -29,11 +29,13 @@ export function launch({ x, y, vx, vy }, finish) {
             py - rect.top - rect.height / 2,
           )
         : Infinity;
-      const hit = rect && distance < rect.width / 2 + 10;
+      const broken = t > 0.06 && smash?.(px, py);
+      const hit = broken || (rect && distance < rect.width / 2 + 10);
       if (hit || py > innerHeight || px < 0 || px > innerWidth || t >= 2) {
         el.remove();
         if (hit) {
-          target.animate({ scale: [1, 1.25, 0.9, 1] }, { duration: 360 });
+          if (!broken)
+            target.animate({ scale: [1, 1.25, 0.9, 1] }, { duration: 360 });
           for (let i = 0; i < 15; i++) {
             const p = ball(px, py, 5 + (i % 5));
             p.animate(
@@ -52,7 +54,7 @@ export function launch({ x, y, vx, vy }, finish) {
             ).onfinish = () => p.remove();
           }
         }
-        finish?.(!!hit);
+        finish?.(!!hit, broken);
         return;
       }
       if (t >= time) {

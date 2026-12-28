@@ -106,6 +106,7 @@ export default function Rooms({
           if (life.get(myId) === 0) return;
         }
       }
+      if (d.type === 'aim') d.view = engine.current.view();
       if (d.type === 'aim' && legacy) {
         const me = roster.find((p) => p.id === myId);
         if (!me?.battle) return;
@@ -205,6 +206,19 @@ export default function Rooms({
       if (d.type === 'scene' || d.type === 'players')
         engine.current?.visitors([...guests.values()]);
       if (d.type === 'shot') displayShot(d);
+      if (d.type === 'shatter') {
+        shots.get(d.shotId)?.();
+        if (d.owner === myId) engine.current?.smashId(d.id);
+        else {
+          const scene = guests.get(d.owner);
+          if (scene) {
+            engine.current?.burst(scene.snowmen.find((m) => m.id === d.id));
+            scene.snowmen = scene.snowmen.filter((m) => m.id !== d.id);
+          }
+        }
+        sound.current(240);
+        toast(names[d.owner] + '’s snowman broke apart!');
+      }
       if (d.type === 'hit') {
         if (legacy) {
           const victim = roster.find((p) => p.id === d.to);
