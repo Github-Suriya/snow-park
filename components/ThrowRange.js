@@ -67,7 +67,7 @@ export default function ThrowRange({ engine, network, earn, pop }) {
         } else pop(95);
         say(broken ? 'Snowman smashed! +1' : hit ? 'Hit! +1' : 'Miss');
         timer.current = setTimeout(() => {
-          set({ hits: round.hits + Number(hit), shots: round.shots + 1 });
+          set((r) => ({ hits: r.hits + Number(hit), shots: r.shots + 1 }));
           busy.current = false;
           reload();
           say('');

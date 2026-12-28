@@ -282,6 +282,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     const base=computeSnowmanBase(sm)
     moving={sm,base,dx:base.x-x,dy:base.y-y}
     loose=0
+    fgCanvas.style.cursor='grabbing'
     return true
   }
   function releaseMan(){
@@ -294,6 +295,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     sm.bounce=.65
     moving=null
     pointer.active=false
+    fgCanvas.style.cursor=''
     emitUiState(true)
   }
   function shatter(sm,own=true){
@@ -1588,6 +1590,25 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       paint(fgCtx,guest.strokes);
       for(const sm of guest.snowmen) drawSnowman(fgCtx,sm);
       for(const b of guest.balls) drawMatteSnowball(fgCtx,b.x*vw,b.y*vh,b.r,0,b.seed,0);
+    }
+
+    if (moving) {
+      const b = getLedgeBounds();
+      const onLedge = moving.base.x >= b.left && moving.base.x <= b.right && moving.base.y < (b.topY + vh) / 2;
+      const landX = onLedge
+        ? b.left + clamp((moving.base.x - b.left) / b.width, 0.055, 0.945) * b.width
+        : clamp(moving.base.x / vw, 0.04, 0.96) * vw;
+      const landY = onLedge ? b.topY - 1.5 : vh - 3.5;
+      fgCtx.save();
+      fgCtx.strokeStyle = 'rgba(25, 77, 121, 0.55)';
+      fgCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      fgCtx.lineWidth = 2;
+      fgCtx.setLineDash([5, 4]);
+      fgCtx.beginPath();
+      fgCtx.ellipse(landX, landY, Math.max(16, moving.sm.bottomR * 0.95), 6, 0, 0, Math.PI * 2);
+      fgCtx.fill();
+      fgCtx.stroke();
+      fgCtx.restore();
     }
 
     for (let i = 0; i < snowmen.length; i++) {

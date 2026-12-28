@@ -30,8 +30,16 @@ export default function Rooms({
     if (tool !== 'Throw' && fight.current)
       channel.current?.({ type: 'battle', active: false });
   }, [tool]);
-  const retry = useRef();
+  const retry = useRef(),
+    cancelled = useRef(false);
   const [message, info] = useState('');
+  function cancelConnect() {
+    cancelled.current = true;
+    clearTimeout(retry.current);
+    socket.current?.close(1000);
+    wait(false);
+    info('');
+  }
   useEffect(() => {
     const invite = location.hash.slice(1).toUpperCase();
     if (/^[0-9A-F]{6}$/.test(invite)) setCode(invite);
@@ -49,14 +57,21 @@ export default function Rooms({
       socket.current?.close(1000);
     };
   }, []);
-  function connect(invite, started = Date.now()) {
-    info('Connecting to Snow Park…');
+  function connect(invite, started = Date.now(), attempt = 1) {
+    cancelled.current = false;
+    clearTimeout(retry.current);
+    info(
+      attempt > 1
+        ? `Still connecting… retrying (attempt ${attempt})`
+        : 'Connecting to Snow Park…',
+    );
     let ws;
     try {
       const url = new URL(host);
       if (!['ws:', 'wss:'].includes(url.protocol)) throw Error();
       ws = new WebSocket(url);
     } catch {
+      wait(false);
       return info('Enter a valid room server address');
     }
     socket.current = ws;
@@ -255,14 +270,27 @@ export default function Rooms({
       clearTimeout(revive);
       clearInterval(interval);
       clearInterval(cursorTimer);
-      if (!joined && e.code === 1006 && Date.now() - started < 85000) {
-        retry.current = setTimeout(() => connect(invite, started), 3500);
+      if (
+        !joined &&
+        !cancelled.current &&
+        e.code === 1006 &&
+        Date.now() - started < 85000
+      ) {
+        retry.current = setTimeout(
+          () => connect(invite, started, attempt + 1),
+          3500,
+        );
         return;
       }
-      info(
+      if (!cancelled.current && invite && e.code !== 1000) setCode(invite);
+      const reason =
         e.reason ||
-          (e.code === 1000 ? '' : 'Connection lost. Try joining again.'),
-      );
+        (e.code === 4001
+          ? 'Room not found or full.'
+          : e.code === 1000
+            ? ''
+            : 'Connection lost. Try joining again.');
+      info(cancelled.current ? '' : reason);
       fight.current = false;
       setBattle(false);
       shots.forEach((stop) => stop());
@@ -332,6 +360,11 @@ export default function Rooms({
                 creations will be visible in the room.
               </p>
               {message && <p role="status">{message}</p>}
+              {busy && (
+                <button type="button" onClick={cancelConnect}>
+                  Cancel
+                </button>
+              )}
               {!process.env.NEXT_PUBLIC_ROOM_URL &&
                 location.hostname !== 'github-suriya.github.io' && (
                   <label>
