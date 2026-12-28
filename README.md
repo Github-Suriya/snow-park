@@ -1,111 +1,92 @@
-# Snow Park — Interactive Snowy Playground Game
+# Snow Park ❄️⛄
 
-A cheerful standalone Next.js kids' playground game where snow gently falls and accumulates on a wooden play ledge and a full-width snowy yard framed by a fence, pine trees, a wind-swaying red-and-yellow swing set, and a coral-and-blue slide. Sweep your mouse (no button required) or finger across the snow to brush it aside and roll growing matte snowballs, click to place or drag them off the ledge, and stack two balls—or an optional animated third ball on top—to build friendly snowmen.
+Welcome to **Snow Park** — a cozy, interactive winter playground you can play right in your browser, solo or with up to three friends!
 
-Configured for **static export** under the `/snow-park` subpath for GitHub Pages at:
-`https://github-suriya.github.io/snow-park/`
+**Play now:** [https://github-suriya.github.io/snow-park/](https://github-suriya.github.io/snow-park/)
 
-## Project Location
+---
 
-```text
-C:\Users\Suriya\Documents\Craft Anything\recreate-the-claude-new-chat-ui\app
+## Features & What You Can Do
+
+- **Roll real snow:** Move your mouse (no click needed!) or drag your finger across the wooden ledge or the snowy yard to carve tracks, kick up powder, and roll a growing snowball.
+- **Build snowmen:** Click or tap to place a snowball, drag balls around (or toss them off the ledge!), and stack **2 or 3 balls** to build a snowman with a face, scarf, coal buttons, and twig arms.
+- **Move your snowmen:** Grab any finished snowman in **Build** mode and drag it anywhere between the wooden ledge and the snowy ground.
+- **Smash snowmen with snowballs:** Switch to **Throw** mode and knock down your snowmen in a burst of flying snow — or battle friends to knock down theirs!
+- **Customize & decorate:** Give snowmen hats and scarf colors, paint directly in the snow, and switch between **Park**, **Lake**, and **Village** scenery with changing skies.
+- **Play with friends:** Open a private room with up to **4 players**, share your park live, and start a snowball battle.
+
+---
+
+## Tools & Modes
+
+| Tool | How to enjoy it |
+| --- | --- |
+| **Build** | Sweep snow to roll balls, click/tap to place, stack 2–3 balls into a snowman, or drag placed balls and snowmen between the ledge and ground. |
+| **Play** | Tap the pine trees to shake off snow, swing the swings, send snow down the slide, or tap the park animal to watch it hop around. |
+| **Throw** | Play a 5-shot round! Tap a target or hold to preview your arc and release to fire. Aim at the bullseye **or a snowman** to smash it (`+1`). Each throw uses snow from the bank marked by the dotted ring — tap **More snow** if it runs low. |
+| **Style** | Pick a scarf color and hat (**None**, **Top hat**, or **Beanie**) for your next snowman, or tap an existing snowman to give it a makeover. |
+| **Paint** | Draw right on the snowy scene in different colors, with an **Undo** button if you want a fresh stroke. |
+| **Park** | Switch scenery (**Park**, **Lake**, or **Village** — the lake is extra slippery!), change the sky (**Day**, **Sunset**, **Night**, **Dawn**, or **Auto cycle** every 30 seconds), and **Save / Load** your park on your device. |
+
+---
+
+## Playing with Friends & Snowball Battles
+
+1. Tap **Friends** and choose **Create room** (or enter a friend's 6-character code and tap **Join room**).
+2. Share the room code or tap **Copy invite link** so up to 3 friends can join you.
+3. Everyone plays as their own winter animal — **Fox**, **Owl**, **Hare**, or **Bear** — and can see each other's snowballs, snowmen, and drawings live.
+4. Ready for a fight? Tap **Friends → Join battle**:
+   - **Drag your own animal** to dodge incoming throws.
+   - **Tap a rival (or their snowman)** to throw a snowball.
+   - **Snowmen can be knocked down!** Hitting a battle player's snowman shatters it on everyone's screen.
+   - **3-hit freeze:** Every player has 3 health segments. Losing all 3 freezes them for **3 seconds** (frozen players can't move or throw), then they thaw out with full health.
+   - Check the live **Scoreboard** to see who's in the lead.
+   - Switch to any other tool or tap **Stop battle** to return to building.
+
+> **Heads up:** Rooms are temporary and kept in memory only — there are no accounts or logins, so share your room code only with friends you trust.
+
+---
+
+## Extra Controls & Tips
+
+- **Wind:** Switch between **Calm**, **Breeze**, and **Gusty** to change falling snow, drifting powder, and swaying swings and scarves.
+- **More snow:** Summon a fresh flurry whenever the bank runs low.
+- **Reset:** Clear the yard and start fresh.
+- **Trophy (Missions):** Track 5 playful park missions and earn stars.
+- **Speaker:** Toggle sound effects on or off.
+- Sweep slowly across fresh snow to grow a bigger snowball.
+- If **Create room** ever stalls on `"Connecting to Snow Park…"`, refresh the page and try again.
+
+---
+
+## For Developers
+
+### Prerequisites
+
+- **Node.js** 18.18 or newer (tested with Node.js v24)
+- **npm** (included with Node.js)
+- **Google Chrome** (for Playwright tests)
+
+### Local Setup
+
+```bash
+npm install
+npm run rooms   # terminal 1: WebSocket room server (default port 8787)
+npm run dev     # terminal 2: http://localhost:3000/snow-park/
 ```
 
-## Prerequisites
+### Build & Tests
 
-- **Node.js** 18.18 or newer (tested with Node.js v24.16.0)
-- **npm** (included with Node.js; tested with npm 11.13.0)
-- **Git** (for pushing to GitHub when you are ready)
+- **Static export build:** `npm run build` (outputs to `out/` under `basePath: '/snow-park'`)
+- **Regression tests:** `npm test` (runs Playwright against `out/` and a temporary room server on ports `3100` / `18787`)
+- **Custom room server URL:** set `NEXT_PUBLIC_ROOM_URL` at build time (GitHub Pages defaults to `wss://jiljilcabs.in/snowpark-rooms/`).
+- **Standalone room server bundle:**
+  ```bash
+  npx esbuild rooms.cjs --bundle --platform=node --target=node24 --outfile=upload-staging/snowpark-health.cjs
+  ```
 
-## Local Setup & Static Build
+---
 
-Open a terminal inside the `app` folder above:
+## License
 
-1. **Install dependencies (first time only):**
-   ```bash
-   npm install
-   ```
-2. **Run in development mode:**
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000/snow-park/` in your browser.
-3. **Create the static export build:**
-   ```bash
-   npm run build
-   ```
-   This outputs the static site to `app/out/` (including `.nojekyll` and `/snow-park/_next/...` asset paths).
-4. **Preview the exported static site locally under `/snow-park/`:**
-   With `npm run build` complete, you can serve `out/` using any static server that mounts it at `/snow-park/` (or temporarily copy/symlink `out` into a folder named `snow-park` and run `npx --no-install serve` or Python's `http.server`).
-
-## Proposed Public Repository Files
-
-Only the clean game source, config, workflow, and `.nojekyll` should be committed (enforced by `.gitignore`):
-
-- `.github/workflows/deploy-pages.yml`
-- `.gitignore`
-- `README.md`
-- `next.config.mjs`
-- `package.json`
-- `package-lock.json`
-- `public/.nojekyll`
-- `app/globals.css`, `app/layout.js`, `app/page.js`
-- `components/PlaygroundBackdrop.js`, `components/SnowGame.js`, `components/snowGameEngine.js`
-
-Excluded from git (never commit): `node_modules/`, `.next/`, `out/`, `.env*`, logs, and OS files.
-
-## Deploy to GitHub Pages (when ready)
-
-1. Sign in to GitHub as **`Github-Suriya`** and create a new **public** repository named **`snow-park`** (leave it empty—no README, license, or `.gitignore`).
-2. From inside `C:\Users\Suriya\Documents\Craft Anything\recreate-the-claude-new-chat-ui\app`, initialize and push only the game files:
-   ```bash
-   git init
-   git branch -M main
-   git add .
-   git status
-   git commit -m "Initial Snow Park static playground"
-   git remote add origin https://github.com/Github-Suriya/snow-park.git
-   git push -u origin main
-   ```
-   *(Review `git status` before committing to confirm `node_modules/`, `.next/`, and `out/` are not listed.)*
-3. On GitHub, open **`snow-park` → Settings → Pages**.
-4. Under **Build and deployment → Source**, choose **GitHub Actions**.
-5. The included workflow builds the static export and publishes `out/` automatically. After it finishes (about a minute), your live site will be at:
-   `https://github-suriya.github.io/snow-park/`
-
-*(Alternative manual option: if you ever prefer deploying without Actions, publish only the contents of `out/`—including `.nojekyll`—to a `gh-pages` branch and set Source to that branch.)*
-
-## How to Play
-
-1. **Sweep the snow** along the center ledge or the bottom bank—no clicking or dragging required—to carve a track, flick distinct round grains and clumps, and roll a growing matte snowball right under your pointer.
-2. **Click or tap** to place the snowball on the ledge or ground. You can also **drag any placed ball** to roll it around, bump it into another ball, or **toss it off the edge of the ledge** to watch it fall under gravity, bounce softly, and settle on the ground.
-3. **Stack 2 or 3 balls** by rolling a second ball (or dragging a placed ball) onto a placed ball to form a **two-ball snowman**. Optionally roll or drag a **third ball** onto that same two-ball snowman to animate it settling onto the top for a **three-ball snowman** (the snowman count stays the same!). The face moves to the top ball with a wind-swaying scarf, coal buttons, and twig arms.
-4. Use **Calm / Breeze / Gusty** wind to change falling snow slant, drifting loose grains, swing/scarf sway, and gentle rolling nudges; use **More snow** for a fresh flurry or **Reset** to start over.
-
-## Workshop and friends
-
-- **Build** lets you sweep and stack. Sweep through fresh snow on the ledge or ground. The amount of powder you pick up determines the size of your ball. **Play** activates the slide, swings and trees. Tap an animal to move it.
-- **Throw** starts a five-shot round. Tap the target, or hold down to see the flight path and release to fire. The dotted ring on the ground marks the supply of snow. Each throw takes powder from the bank. If it runs low, use More snow.
-- **Style** applies the selected hat and scarf to the next snowman or an existing one you tap. **Paint** draws on the scene and includes undo.
-- **Park** changes the scenery and sky. Lake reduces ground friction. Auto cycle changes the sky every 30 seconds. Save and load use one browser-local slot for placed balls, snowmen, artwork, scenery, sky and mission progress. Loose powder and active throws are temporary.
-- Open the trophy to see the five missions. The speaker toggles synthesized effects.
-
-### Running private rooms
-
-Run `npm run rooms` and `npm run dev` in separate terminals. Open http://localhost:3000/snow-park/ in two tabs. Choose Friends and create a room, then enter its code in the other tab. Both tabs must use the same room server. Up to four people can join. Each player can opt into battle through Friends and aim at another participating player's cursor.
-
-GitHub Pages connects automatically to wss://jiljilcabs.in/snowpark-rooms/ (cPanel Node.js 24). The entry point snowpark.cjs is a standalone bundle. Rebuild it with npx esbuild rooms.cjs --bundle --platform=node --target=node24 --outfile=upload-staging/snowpark.cjs and restart the snowpark-rooms application after uploading. For local development the server uses PORT or 8787. NEXT_PUBLIC_ROOM_URL overrides the default at build time. Use Friends → Copy invite link to share a room. Visitors confirm with Join room.
-
-Room codes are temporary invitations. Player cursors, throws, the latest 100 placed balls, 60 snowmen and 20 sampled paint strokes are shared. Each player owns their objects. Leaving removes that player's creations from other screens. Weather, scenery and snow physics run locally. Scores and rooms are in memory. There is no account system, moderation service or automatic reconnection. Use with trusted groups.
-
-### Regression tests
-
-Run `npm run build` followed by `npm test` with Google Chrome installed. The tests use the exported site and a temporary room server on ports 3100 and 18787.
-
-
-
-### Animal battles
-
-Choose Friends and Join battle. Drag your own animal to move or tap another battler to throw snow from your patch. The live scoreboard ranks hits. Each hit removes one of three health segments. Frozen players return after three seconds. Select another tool to leave battle.
-
-The current cPanel server calculates hits and scores. The game synchronizes health via room scenes when using the original server. The updated rooms.cjs also supports server-managed health and avatar positioning when deployed. The client recognizes that version by the health field in the player roster.
+This project is open source and free to use under the [MIT License](LICENSE).
