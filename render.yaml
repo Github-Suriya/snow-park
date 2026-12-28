@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: snow-park-rooms-suriya
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: node rooms.cjs
+    healthCheckPath: /health
+    autoDeploy: false

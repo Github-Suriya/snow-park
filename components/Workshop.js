@@ -36,6 +36,7 @@ const tasks = {
 const times = ['Day', 'Sunset', 'Night', 'Dawn'];
 export default function Workshop({ engine, tool, setTool, hud }) {
   const [panel, open] = useState('');
+  useEffect(()=>{if(/^#[0-9a-f]{6}$/i.test(location.hash))open('Friends')},[]);
   const [color, dye] = useState(colors[0]),
     [hat, wear] = useState(2);
   const [map, travel] = useState('Park'),

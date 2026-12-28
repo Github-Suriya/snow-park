@@ -20,25 +20,33 @@ export default function Rooms({
   const [busy, wait] = useState(false),
     [panel, target] = useState(null);
   const socket = useRef();
+  const retry = useRef();
+  const [message,info]=useState('');
+  useEffect(()=>{
+    const invite=location.hash.slice(1).toUpperCase();
+    if(/^[0-9A-F]{6}$/.test(invite))setCode(invite);
+  },[]);
   useEffect(() => {
     target(visible ? document.getElementById('room-panel') : null);
   }, [visible]);
   useEffect(() => {
     if (!host && location.protocol === 'http:')
       setHost('ws://' + location.hostname + ':8787');
-    return () => socket.current?.close();
+    return () => { clearTimeout(retry.current); socket.current?.close(1000); };
   }, []);
-  function connect(invite) {
+  function connect(invite, started=Date.now()) {
+    info('Connecting… A sleeping server can take a minute to start.');
     let ws;
     try {
       const url = new URL(host);
       if (!['ws:', 'wss:'].includes(url.protocol)) throw Error();
       ws = new WebSocket(url);
     } catch {
-      return toast('Enter a valid room server address');
+      return info('Enter a valid room server address');
     }
     socket.current = ws;
     wait(true);
+    let joined=false;
     const guests = new Map();
     let last = '',
       interval,
@@ -59,7 +67,7 @@ export default function Rooms({
       const d = JSON.parse(event.data);
       if (d.type === 'joined') {
         wait(false);
-        identify(d);
+        joined=true;info('');identify(d);
         online(true);
         choose('Build');
         toast('Room ' + d.code + ' · Share this code with friends');
@@ -108,6 +116,11 @@ export default function Rooms({
     ws.onclose = (e) => {
       window.removeEventListener('pointermove', move);
       clearInterval(interval); clearInterval(cursorTimer);
+      if(!joined && e.code===1006 && Date.now()-started<85000){
+        retry.current=setTimeout(()=>connect(invite,started),3500);
+        return;
+      }
+      info(e.reason || (e.code===1000?'':'Connection lost. Try joining again.'));
       network.current = null;
       engine.current?.visitors([]);
       online(false);
@@ -151,7 +164,13 @@ export default function Rooms({
               >
                 {me?.battle ? 'Stop battle' : 'Join battle'}
               </button>
-              <button onClick={() => socket.current.close(1000)}>
+              <button onClick={async()=>{
+                  try{
+                    await navigator.clipboard.writeText(location.origin+location.pathname+'#'+self.code)
+                    toast('Invite link copied')
+                  }catch{toast('Share room code '+self.code)}
+                }}>Copy invite link</button>
+                <button onClick={() => socket.current.close(1000)}>
                 Leave room
               </button>
             </>
@@ -161,20 +180,22 @@ export default function Rooms({
                 Invite friends to build side by side. Your drawings and
                 creations will be visible in the room.
               </p>
-              <label>
+              {message&&<p role="status">{message}</p>}
+              {!process.env.NEXT_PUBLIC_ROOM_URL && <label>
                 Room server
                 <input
                   value={host}
                   placeholder="wss://…"
                   onChange={(e) => setHost(e.target.value)}
                 />
-              </label>
+              </label>}
               <button disabled={busy} onClick={() => connect('')}>
                 Create room
               </button>
               <input
                 aria-label="Room code"
                 placeholder="Six-character code"
+                disabled={busy}
                 maxLength={6}
                 value={code}
                 onChange={(e) => setCode(e.target.value.trim().toUpperCase())}
