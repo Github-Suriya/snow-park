@@ -10,34 +10,63 @@ function ball(x, y, size = 19) {
   document.querySelector('.game-root').append(el);
   return el;
 }
-export function launch({ x, y, vx, vy }, hit) {
-  const el = ball(x * innerWidth, y * innerHeight);
+export function launch({ x, y, vx, vy }, finish) {
+  const el = ball(x * innerWidth, y * innerHeight, 23);
   const start = performance.now();
+  let previous = 0;
   function frame(now) {
-    const t = (now - start) / 1000;
-    const px = (x + vx * t) * innerWidth,
-      py = (y + vy * t + 0.65 * t * t) * innerHeight;
-    const r =
-      hit && document.querySelector('.bullseye')?.getBoundingClientRect();
-    if (
-      r &&
-      Math.hypot(px - r.x - r.width / 2, py - r.y - r.height / 2) <
-        r.width / 2 + 10
-    ) {
-      hit();
-      rattle(document.querySelector('.bullseye'));
-      el.remove();
-      return;
+    const time = Math.min(2, Math.max(0, (now - start) / 1000));
+    const target = finish && document.querySelector('.bullseye');
+    const rect = target?.getBoundingClientRect();
+    // Check the full flight between animation frames, including slow devices.
+    for (let t = previous; ; t = Math.min(time, t + 0.006)) {
+      const px = (x + vx * t) * innerWidth,
+        py = (y + vy * t + 0.65 * t * t) * innerHeight;
+      const distance = rect
+        ? Math.hypot(
+            px - rect.left - rect.width / 2,
+            py - rect.top - rect.height / 2,
+          )
+        : Infinity;
+      const hit = rect && distance < rect.width / 2 + 10;
+      if (hit || py > innerHeight || px < 0 || px > innerWidth || t >= 2) {
+        el.remove();
+        if (hit) {
+          target.animate({ scale: [1, 1.25, 0.9, 1] }, { duration: 360 });
+          for (let i = 0; i < 15; i++) {
+            const p = ball(px, py, 5 + (i % 5));
+            p.animate(
+              {
+                transform: [
+                  'none',
+                  'translate(' +
+                    Math.cos(i * 2.4) * 48 +
+                    'px,' +
+                    Math.sin(i * 2.4) * 48 +
+                    'px)',
+                ],
+                opacity: [1, 0],
+              },
+              { duration: 460 },
+            ).onfinish = () => p.remove();
+          }
+        }
+        finish?.(!!hit);
+        return;
+      }
+      if (t >= time) {
+        el.style.left = px + 'px';
+        el.style.top = py + 'px';
+        break;
+      }
     }
-    if (t > 2 || py > innerHeight || px < 0 || px > innerWidth) {
-      el.remove();
-      return;
-    }
-    el.style.left = px + 'px';
-    el.style.top = py + 'px';
+    previous = time;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  return () => {
+    finish = null;
+  };
 }
 function rattle(el) {
   el.animate(

@@ -219,7 +219,7 @@ export default function SnowGame() {
           {{
             Play: 'Tap the trees, swings, slide or animal!',
             Paint: 'Drag to draw in the snow',
-            Throw: 'Pull back and release to throw',
+            Throw: 'Tap the target or hold to aim and release!',
             Style: 'Pick a look, then tap a snowman',
           }[tool] || hintText}
         </p>

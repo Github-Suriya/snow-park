@@ -14,7 +14,9 @@ import {
   Undo2,
 } from 'lucide-react';
 import Rooms from './Rooms';
-import { launch, playObject } from './activities';
+import ThrowRange from './ThrowRange';
+import ParkFriend from './ParkFriend';
+import { playObject } from './activities';
 
 const tools = {
   Build: Hand,
@@ -148,7 +150,7 @@ export default function Workshop({ engine, tool, setTool, hud }) {
       else toast('Tap a snowman or build one with this look');
     }
     if (tool === 'Play') playObject(x, y, engine.current, earn, pop);
-    if (tool === 'Paint' || tool === 'Throw') {
+    if (tool === 'Paint') {
       e.currentTarget.setPointerCapture(e.pointerId);
       const points = [[x / innerWidth, y / innerHeight]];
       gesture.current = { id: e.pointerId, x, y, points };
@@ -160,43 +162,13 @@ export default function Workshop({ engine, tool, setTool, hud }) {
     if (!g || g.id !== e.pointerId) return;
     if (tool === 'Paint' && g.points.length < 400)
       g.points.push([e.clientX / innerWidth, e.clientY / innerHeight]);
-    if (tool === 'Throw') {
-      const line = document.querySelector('.aim');
-      line?.setAttribute(
-        'd',
-        'M' +
-          g.x +
-          ' ' +
-          g.y +
-          ' l' +
-          (g.x - e.clientX) +
-          ' ' +
-          (g.y - e.clientY),
-      );
-    }
   }
   function end(e) {
-    const g = gesture.current;
-    if (!g || g.id !== e.pointerId) return;
-    gesture.current = null;
-    if (tool !== 'Throw') return;
-    document.querySelector('.aim')?.removeAttribute('d');
-    const shot = {
-      x: g.x / innerWidth,
-      y: g.y / innerHeight,
-      vx: (3 * (g.x - e.clientX)) / innerWidth,
-      vy: (3 * (g.y - e.clientY)) / innerHeight,
-    };
-    network.current?.(shot);
-    launch(shot, () => {
-      earn('target');
-      pop(800);
-    });
-    pop(145);
+    if (gesture.current?.id === e.pointerId) gesture.current = null;
   }
   return (
     <div className="workshop">
-      {(tool !== 'Build' || panel) && (
+      {(!['Build', 'Throw'].includes(tool) || panel) && (
         <div
           className="surface"
           onPointerDown={start}
@@ -205,30 +177,20 @@ export default function Workshop({ engine, tool, setTool, hud }) {
           onPointerCancel={() => (gesture.current = null)}
         />
       )}
-      {tool === 'Throw' && (
-        <>
-          <svg className="guide">
-            <path
-              className="aim"
-              stroke="#215583"
-              strokeWidth="4"
-              strokeDasharray="3 7"
-            />
-          </svg>
-          <div className="bullseye" />
-        </>
-      )}
+      {tool === 'Throw' && <ThrowRange {...{ engine, network, earn, pop }} />}
       <button
         className="buddy"
         aria-label="Pet animal"
-        style={{ left: [52, 65, 32][pet] + '%' }}
+        style={{
+          left: (map === 'Village' ? [24, 74, 47] : [52, 65, 32])[pet] + '%',
+        }}
         onClick={() => {
           hop((pet + 1) % 3);
           earn('pet');
           pop(640);
         }}
       >
-        {map === 'Lake' ? '🐧' : map === 'Village' ? '🐿️' : '🐇'}
+        <ParkFriend map={map} key={pet + map} />
       </button>
       <nav className="dock" aria-label="Park tools">
         {Object.entries(tools).map(([name, Icon]) => (

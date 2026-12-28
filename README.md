@@ -84,8 +84,8 @@ Excluded from git (never commit): `node_modules/`, `.next/`, `out/`, `.env*`, lo
 
 ## Workshop and friends
 
-- **Build** lets you sweep and stack. **Play** activates the slide, swings and trees. Tap an animal to move it.
-- **Throw** launches a snowball from the point where you press. Pull away from the target, then release.
+- **Build** lets you sweep and stack. Sweep through fresh snow on the ledge or ground. The amount of powder you pick up determines the size of your ball. **Play** activates the slide, swings and trees. Tap an animal to move it.
+- **Throw** starts a five-shot round. Tap the target, or hold down to see the flight path and release to fire. The dotted ring on the ground marks the supply of snow. Each throw takes powder from the bank. If it runs low, use More snow.
 - **Style** applies the selected hat and scarf to the next snowman or an existing one you tap. **Paint** draws on the scene and includes undo.
 - **Park** changes the scenery and sky. Lake reduces ground friction. Auto cycle changes the sky every 30 seconds. Save and load use one browser-local slot for placed balls, snowmen, artwork, scenery, sky and mission progress. Loose powder and active throws are temporary.
 - Open the trophy to see the five missions. The speaker toggles synthesized effects.

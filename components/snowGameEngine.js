@@ -397,124 +397,66 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     }
   }
 
-  function growCarriedBall(amount, dx, travelDist, px, groundY, surfaceName) {
-    if (draggingBall) return;
-    if (amount <= 0.14 && !carrying) return;
-    const growth = Math.sqrt(Math.max(0, amount)) * 0.56 + travelDist * 0.015;
-    const sign = Math.abs(dx) > 0.3 ? Math.sign(dx) : 1;
-    if (!carrying) {
-      const startR = Math.min(27, 7.5 + growth);
-      carrying = {
-        r: startR,
-        angle: sign * (travelDist / Math.max(8, startR)),
-        x: px,
-        y: groundY - startR * 0.88,
-        targetX: px,
-        targetY: groundY - startR * 0.88,
-        squash: 0.16,
-        rollSeed: Math.floor(Math.random() * 9999),
-        groundedOn: surfaceName,
-        createdAt: elapsedSec,
-        travelDist: travelDist,
-      };
-    } else {
-      carrying.r = Math.min(27, carrying.r + growth * 0.48);
-      carrying.angle += sign * (travelDist / Math.max(9, carrying.r));
-      carrying.targetX = px;
-      carrying.targetY = groundY - carrying.r * 0.88;
-      carrying.groundedOn = surfaceName;
-      carrying.squash = Math.min(0.14, carrying.squash + 0.03);
-      carrying.travelDist += travelDist;
+  // Snow is measured in screen-space area, independent of sampling density.
+  const packed = Math.PI * .78;
+  const minArea = packed * 8 ** 2;
+  let loose = 0, lastPickup = -1, lastSurface = '';
+  function brushSurface({x0,y0,x1,y1,left,width,cols,arr,floorArr,surfaceName,brushRadiusPx}) {
+    const dx=x1-x0, dy=y1-y0;
+    const floor=getGroundYForSurface(surfaceName);
+    if(Math.abs(dx)<.1 || y1>floor+3 || x1<left || x1>left+width) return;
+    const stepWidth=width/(cols-1);
+    const index=clamp(Math.round((x1-left)/stepWidth),0,cols-1);
+    if(y1<floor-arr[index]-1) return;
+    if(lastSurface!==surfaceName || elapsedSec-lastPickup>.35) loose=0;
+    let area=carrying ? packed*carrying.r**2 : loose;
+    const initial=area;
+    const steps=Math.ceil(Math.abs(dx)/3);
+    const stride=Math.abs(dx)/steps;
+    for(let k=1;k<=steps;k++){
+      const x=x0+dx*k/steps, y=y0+dy*k/steps;
+      if(x<left || x>left+width || y>floor+3) continue;
+      const center=(x-left)/stepWidth;
+      const c=Math.round(center);
+      if(y<floor-arr[c]-1 || arr[c]-floorArr[c]<1.5)continue;
+      const span=brushRadiusPx/stepWidth;
+      for(let i=Math.max(0,Math.ceil(center-span));i<=Math.min(cols-1,center+span);i++){
+        const depth=arr[i]-floorArr[i];
+        if(depth<1.5 || y<floor-arr[i]-1) continue;
+        const weight=Math.cos((i-center)/span*Math.PI*.5)**2;
+        const cut=Math.min(depth*(1-Math.exp(-stride*weight*.14)),Math.max(0,packed*27**2-area)/stepWidth);
+        arr[i]-=cut;
+        area+=cut*stepWidth;
+      }
+    }
+    if(area<=initial) return;
+    lastSurface=surfaceName;lastPickup=elapsedSec;
+    if(!carrying && area<minArea){loose=area;return}
+    loose=0;
+    const r=Math.sqrt(area/packed);
+    if(!carrying) carrying={x:x1,y:floor-r,angle:0,rollSeed:Math.floor(Math.random()*9999),
+      createdAt:elapsedSec,travelDist:0,squash:.04,drawR:5};
+    carrying.r=r;
+    if(elapsedSec-lastFlickTime>.045 && area-initial>8){
+      lastFlickTime=elapsedSec;
+      const v=clamp(dx*14,-130,130);
+      lastSweepMeanVx=v;
+      for(let j=0;j<Math.min(4,Math.ceil((area-initial)/45));j++)
+        spawnFlickParticle(x1,floor-arr[index],v*(.4+Math.random()*.6),-45-Math.random()*70,Math.random()<.13,floor);
     }
   }
 
-  function brushSurface({
-    x0, y0, x1, y1, vx, vy,
-    left, width, cols,
-    arr, floorArr, targetArr,
-    surfaceName, surfaceTopFn, surfaceBotFn,
-    brushRadiusPx,
-  }) {
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    const dist = Math.hypot(dx, dy);
-    const steps = Math.max(1, Math.min(18, Math.ceil(dist / 6)));
-    const speed = Math.hypot(vx, vy);
-    const colW = width / (cols - 1);
-    const radiusCols = brushRadiusPx / colW;
-
-    let totalRemoved = 0;
-    let hitCount = 0;
-
-    for (let s = 0; s <= steps; s++) {
-      const f = steps === 0 ? 1 : s / steps;
-      const px = x0 + dx * f;
-      const py = y0 + dy * f;
-
-      if (px < left - brushRadiusPx || px > left + width + brushRadiusPx) continue;
-      const centerCol = (px - left) / colW;
-      const startCol = Math.max(0, Math.floor(centerCol - radiusCols));
-      const endCol = Math.min(cols - 1, Math.ceil(centerCol + radiusCols));
-
-      for (let i = startCol; i <= endCol; i++) {
-        const snowTopY = surfaceTopFn(i);
-        const snowBotY = surfaceBotFn(i);
-        if (py + 24 < snowTopY || py - 24 > snowBotY) continue;
-
-        const floorVal = floorArr[i];
-        const removable = arr[i] - floorVal;
-        if (removable <= 0.15) continue;
-
-        const normDist = Math.abs(i - centerCol) / radiusCols;
-        if (normDist >= 1) continue;
-
-        const falloff = Math.cos(normDist * Math.PI * 0.5);
-        const wipeStrength = normDist < 0.55 ? 0.92 : 0.62 * falloff;
-        const removed = Math.min(removable, removable * wipeStrength + 1.0 * falloff);
-        if (removed <= 0.05) continue;
-
-        arr[i] = Math.max(floorVal, arr[i] - removed);
-        totalRemoved += removed;
-        hitCount++;
-
-        const pushDir = Math.abs(vx) > 20 ? Math.sign(vx) : i >= centerCol ? 1 : -1;
-        const rimIdx = i + pushDir * 3;
-        if (normDist > 0.48 && rimIdx >= 0 && rimIdx < cols) {
-          arr[rimIdx] = Math.min(targetArr[rimIdx] * 1.12, arr[rimIdx] + removed * 0.05);
-        }
-      }
-    }
-
-    if (totalRemoved > 0 && hitCount > 0) {
-      const groundY = getGroundYForSurface(surfaceName);
-      growCarriedBall(totalRemoved, dx, dist, x1, groundY, surfaceName);
-
-      const speedFactor = Math.min(1.6, Math.max(0.45, speed / 340));
-      const minInterval = speed > 420 ? 0.02 : 0.036;
-      if (elapsedSec - lastFlickTime >= minInterval || totalRemoved > 18) {
-        lastFlickTime = elapsedSec;
-        const count = Math.min(6, Math.max(1, Math.round(totalRemoved / 34 + speedFactor * 1.2)));
-        const guaranteedClump = totalRemoved > 10 && Math.random() < 0.62 ? 0 : -1;
-        const sweepDir = Math.abs(vx) > 15 ? Math.sign(vx) : dx >= 0 ? 1 : -1;
-        const baseVx =
-          (Math.abs(vx) > 10 ? vx * (0.4 + Math.random() * 0.2) : sweepDir * (65 + Math.random() * 65)) +
-          currentWindX * 0.45;
-        lastSweepMeanVx = lastSweepMeanVx * 0.65 + baseVx * 0.35;
-
-        const floorY = surfaceName === 'ledge' ? getLedgeBounds().topY - 1 : vh - 2;
-        for (let k = 0; k < count; k++) {
-          const frac = count === 1 ? 1 : k / (count - 1);
-          const gx = x0 + dx * frac + (Math.random() - 0.5) * 12;
-          const colIdx = clamp(Math.round(((gx - left) / width) * (cols - 1)), 0, cols - 1);
-          const gy = surfaceTopFn(colIdx) + Math.random() * 3;
-          const isClump = k === guaranteedClump ? true : Math.random() < 0.26;
-          const pvx = baseVx * (0.7 + Math.random() * 0.46) + sweepDir * (26 + Math.random() * 48);
-          const pvy = -(82 + Math.random() * 108 * speedFactor) + Math.min(0, vy * 0.08);
-          spawnFlickParticle(gx, gy, pvx, pvy, isClump, floorY);
-        }
-      }
-    }
-    return totalRemoved;
+  // Reserve the powder for a whole shot before making a dent in the bank.
+  function scoop(x, radius, consume) {
+    const w=vw/(BANK_COLS-1), need=packed*radius**2;
+    const parts=Array.from(bankH,(h,i)=>{
+      const d=(i*w-x)/Math.max(44,vw*.105);
+      return Math.max(0,h-bankFloorH[i]-1.5)*Math.max(0,1-d*d);
+    });
+    const available=parts.reduce((a,b)=>a+b,0)*w;
+    if(available<need)return false;
+    if(consume)parts.forEach((h,i)=>bankH[i]-=h*need/available);
+    return true;
   }
 
   function findPlacedBallAt(x, y, pad) {
@@ -750,46 +692,17 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     const hoveringPlaced = !carrying && findPlacedBallAt(x1, y1, 10);
 
     // Don't start rolling an accidental new ball when the user moves straight onto a placed ball to grab it
-    let hitLedge = 0;
-    let hitBank = 0;
-    if (!hoveringPlaced) {
-      hitLedge = brushSurface({
-        x0, y0, x1, y1, vx, vy,
-        left: ledge.left,
-        width: ledge.width,
-        cols: LEDGE_COLS,
-        arr: ledgeH,
-        floorArr: ledgeFloorH,
-        targetArr: ledgeTargetH,
-        surfaceName: 'ledge',
-        surfaceTopFn: (i) => ledge.topY - ledgeH[i],
-        surfaceBotFn: (i) => ledge.topY + ledgeDrape[i] + 4,
-        brushRadiusPx: 23,
-      });
-
-      hitBank = brushSurface({
-        x0, y0, x1, y1, vx, vy,
-        left: bank.left,
-        width: bank.width,
-        cols: BANK_COLS,
-        arr: bankH,
-        floorArr: bankFloorH,
-        targetArr: bankTargetH,
-        surfaceName: 'bank',
-        surfaceTopFn: (i) => bank.bottomY - bankH[i],
-        surfaceBotFn: () => bank.bottomY + 6,
-        brushRadiusPx: 27,
-      });
+    if(!hoveringPlaced){
+      const path={x0,y0,x1,y1};
+      brushSurface({...path,left:ledge.left,width:ledge.width,cols:LEDGE_COLS,arr:ledgeH,floorArr:ledgeFloorH,surfaceName:'ledge',brushRadiusPx:17});
+      brushSurface({...path,left:0,width:bank.width,cols:BANK_COLS,arr:bankH,floorArr:bankFloorH,surfaceName:'bank',brushRadiusPx:20});
     }
-
     if (carrying) {
-      if (hitLedge === 0 && hitBank === 0) {
-        carrying.groundedOn = null;
-        carrying.targetX = x1;
-        carrying.targetY = y1;
-        const sign = vx >= 0 ? 1 : -1;
-        carrying.angle += sign * (dist / Math.max(12, carrying.r)) * 0.25;
-      }
+      const onLedge=x1>=ledge.left && x1<=ledge.right && Math.abs(y1-ledge.topY)<30;
+      carrying.groundedOn=onLedge?'ledge':y1>vh-42?'bank':null;
+      carrying.targetX=x1;
+      carrying.targetY=carrying.groundedOn?getGroundYForSurface(carrying.groundedOn)-carrying.r*.9:y1;
+      carrying.travelDist+=dist;
       nearSnapTarget = findSnapTarget(x1, y1, carrying.r, null);
     } else {
       nearSnapTarget = null;
@@ -876,7 +789,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
       return;
     }
 
-    updateMove(e.clientX - 2, e.clientY, e.clientX + 2, e.clientY, 0, 80);
+
   };
 
   const onPointerUp = () => {
@@ -1205,7 +1118,9 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
 
     // Smooth active carried ball follow
     if (carrying) {
-      const follow = Math.min(1, dt * 22);
+      const follow = 1-Math.exp(-dt*29);
+      carrying.drawR+=(carrying.r-carrying.drawR)*(1-Math.exp(-dt*18));
+      if(carrying.groundedOn) carrying.angle+=(carrying.targetX-carrying.x)*follow/carrying.r;
       carrying.x += (carrying.targetX - carrying.x) * follow;
       carrying.y += (carrying.targetY - carrying.y) * follow;
       carrying.squash = Math.max(0, carrying.squash - dt * 1.6);
@@ -1670,7 +1585,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     }
 
     if (carrying) {
-      drawMatteSnowball(fgCtx, carrying.x, carrying.y, carrying.r, carrying.angle, carrying.rollSeed, carrying.squash);
+      drawMatteSnowball(fgCtx, carrying.x, carrying.y, carrying.drawR, carrying.angle, carrying.rollSeed, carrying.squash);
     }
 
     for (let i = 0; i < particles.length; i++) {
@@ -1710,6 +1625,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   }
 
   function reset() {
+    loose=0;pointer.active=false;
     strokes=[];
     carrying = null;
     draggingBall = null;
@@ -1768,7 +1684,9 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
   return {
     reset,
     setIce(active){icy=active;},
+    scoop,
     mode(active){
+      loose=0;
       enabled=active;
       if(!active) {pointer.active=false; carrying=draggingBall=nearSnapTarget=null; emitUiState(true);}
     },
@@ -1784,6 +1702,7 @@ export function createSnowGameEngine({ bgCanvas, fgCanvas, ledgeEl, onStateChang
     ink(stroke){strokes.push(stroke); if(strokes.length>80) strokes.shift();},
     undoInk(){strokes.pop();},
     drop(x,y){
+      if(!scoop(x,16,true))return;
       placedBalls.push({id:nextId++,x,y,r:16,vx:-80,vy:0,angle:0,omega:-3,surface:'bank',grounded:false,seed:123,bounce:1});
       emitUiState(true);
     },
